@@ -66,6 +66,7 @@
 #include <unistd.h>
 
 #include "../../userland/userland/src/board/audio.h"
+#include "mic_ns.h"
 
 /* ---- the AudioServerPlugIn interface (macOS: CoreAudio/AudioServerPlugIn.h, AudioHardwareBase.h) ---- */
 
@@ -692,7 +693,7 @@ property(AudioObjectID object, const AudioObjectPropertyAddress *address, UInt32
 			WORD(1);
 			break;
 		case kAudioStreamPropertyLatency:
-			WORD(0);
+			WORD(object == OBJECT_CODEC_INPUT ? NS_N : 0);
 			break;
 		case kAudioStreamPropertyVirtualFormat:
 		case kAudioStreamPropertyPhysicalFormat:
@@ -952,6 +953,8 @@ codec_open(void)
 	mic = open("/dev/hakios-mic", O_RDONLY | O_NONBLOCK);
 	mic_frames = mic_heard = mic_short = mic_first = 0;
 	mic_peak = 0;
+	ns_begin();
+	say("hakios: mic NS: mono NS active 48000 Hz delay=512\n");
 	say("hakios: audio: the microphone is listened to (/dev/hakios-mic: %s)\n", mic < 0 ? strerror(errno) : "open");
 }
 
@@ -961,6 +964,10 @@ codec_close(void)
 	say("hakios: audio: the microphone stops: %llu.%02llu s asked for, %llu.%02llu s of it from the kernel (peak %d of 32768), "
 	    "%llu reads short\n", mic_frames / HAKIOS_AUDIO_RATE, mic_frames % HAKIOS_AUDIO_RATE * 100 / HAKIOS_AUDIO_RATE,
 	    mic_heard / HAKIOS_AUDIO_RATE, mic_heard % HAKIOS_AUDIO_RATE * 100 / HAKIOS_AUDIO_RATE, mic_peak, mic_short);
+	if (mic_frames) {
+		say("hakios: mic NS: rms_in=%u rms_out=%u clips=%u blocks=%u\n",
+		    (unsigned)sqrt(ns.input2/mic_frames), (unsigned)sqrt(ns.output2/mic_frames), ns.clips, ns.blocks);
+	}
 	if (mic_heard > 0) {
 		say("hakios: audio: the microphone's first samples were %llu.%02llu s after the input started\n",
 		    mic_first / HAKIOS_AUDIO_RATE, mic_first % HAKIOS_AUDIO_RATE * 100 / HAKIOS_AUDIO_RATE);
@@ -990,6 +997,7 @@ codec_read_mono(int16_t *samples, UInt32 frames)
 		memset(samples + have, 0, (size_t)(frames - have) * 2);
 		mic_short += mic_heard > 0;
 	}
+	ns_process(samples,frames);
 	mic_frames += frames;
 	mic_heard += have;
 }

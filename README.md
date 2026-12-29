@@ -49,6 +49,26 @@ adsp=1 liuqin_audio=1 liuqin_mic=1
 
 ---
 
+### Microphone noise suppression / 麦克风降噪
+
+Build the HAL with `mic_ns.h` next to `audio_plugin.c`. The filter processes
+48 kHz signed 16-bit mono samples before channel duplication. It estimates
+noise per frequency bin and smooths gain changes across time and frequency.
+A 512-sample window and 256-sample hop add 10.67 ms of input latency.
+The speaker path and hardware gain are unchanged.
+
+降噪对使用该 HAL 的新录音生效。真机使用五路输入配置测试，用户确认底噪减小、
+人声自然。仓库保留原有通道配置。可录制一段包含安静停顿和正常说话的短片，
+用相同播放音量对比底噪、清晰度和音画同步。
+
+Run the host regression from the repository root. It checks synthetic
+noise, tone retention, silence after reset and irregular callback sizes.
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror tests/test_ns.c -lm -o /tmp/liuqin-test-ns
+/tmp/liuqin-test-ns
+```
+
 ## Disclaimer / 免责声明
 
 This repository contains **only** clean-room / open-source driver code and tooling. No Apple or Qualcomm proprietary firmware, binaries, or device trees are included.
