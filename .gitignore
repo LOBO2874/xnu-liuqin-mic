@@ -1,0 +1,11 @@
+*.o
+*.dylib
+*.img
+*.adt
+*.bin
+*.mbn
+*.elf
+*.bak
+*.log
+__pycache__/
+.DS_Store
